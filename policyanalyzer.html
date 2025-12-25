@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head> 
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Policy Vibe Checker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #f3f4f6;
+            background-image: radial-gradient(#000000 1px, transparent 1px);
+            background-size: 40px 40px;
+            background-opacity: 0.05;
+        }
+        h1 { font-family: 'Syne', sans-serif; }
+
+        .bento-box {
+            background: white;
+            border: 2px solid #000;
+            box-shadow: 5px 5px 0px #000;
+            transition: all 0.2s ease;
+        }
+
+        .input-glow:focus {
+            outline: none;
+            border-color: #ff5c00;
+            box-shadow: 4px 4px 0px #ff5c00;
+        }
+
+        /* Subdued Flag Colors for better readability */
+        .card-red { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+        .card-green { background: #dcfce7; border-color: #22c55e; color: #14532d; }
+        .card-tea { background: #e0f2fe; border-color: #0ea5e9; color: #0c4a6e; }
+        .card-verdict { background: #f5f3ff; border: 2px solid #8b5cf6; color: #4c1d95; }
+    </style>
+</head>
+<body class="p-6 md:p-12">
+
+    <div class="max-w-7xl mx-auto">
+        
+        <header class="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div class="max-w-2xl">
+                <h1 class="text-5xl md:text-6xl uppercase leading-none tracking-tighter">Vibe Check</h1>
+                <p class="text-lg md:text-xl font-bold text-gray-500 mt-2">
+                    Because "I have read and agree" is the biggest 🧢
+                </p>
+            </div>
+            
+            <div id="verdictContainer" class="hidden w-full md:w-1/3">
+                <div id="verdictOutput" class="bento-box card-verdict p-5 font-bold text-lg leading-snug italic">
+                    </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <div class="space-y-4">
+                <div class="bento-box p-6 flex flex-col h-[500px]">
+                    <label class="text-xs font-black uppercase tracking-widest mb-3 text-gray-400">Input Policy Text</label>
+                    <textarea id="policyInput" 
+                        class="flex-grow bg-gray-50 border-2 border-black p-4 text-lg font-medium input-glow transition-all resize-none"
+                        placeholder="Paste the boring T&C content here..."></textarea>
+                    
+                    <button onclick="checkVibe()" 
+                        class="mt-4 bg-[#ff5c00] text-white border-2 border-black py-4 px-6 text-xl font-black uppercase shadow-[4px_4px_0px_#000] hover:translate-y-[-2px] active:translate-y-[2px] active:shadow-none transition-all">
+                        Spill the Tea ☕
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bento-box p-6 bg-white min-h-[500px]">
+                    <label class="text-xs font-black uppercase tracking-widest mb-3 text-gray-400">Vibe Analysis</label>
+                    
+                    <div id="loading" class="hidden flex flex-col items-center justify-center h-64">
+                        <div class="w-12 h-12 border-4 border-black border-t-orange-500 rounded-full animate-spin mb-4"></div>
+                        <p class="font-bold uppercase tracking-widest text-sm">Scanning for Red Flags...</p>
+                    </div>
+
+                    <div id="flagsOutput" class="space-y-3 overflow-y-auto max-h-[420px] pr-2">
+                        <p class="text-gray-300 italic text-center mt-20 font-bold">Your breakdown will appear here.</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        async function checkVibe() {
+            const text = document.getElementById('policyInput').value;
+            const loader = document.getElementById('loading');
+            const flagsOutput = document.getElementById('flagsOutput');
+            const verdictContainer = document.getElementById('verdictContainer');
+            const verdictOutput = document.getElementById('verdictOutput');
+
+            if (text.length < 10) return;
+
+            // Reset UI
+            loader.classList.remove('hidden');
+            flagsOutput.innerHTML = '';
+            verdictContainer.classList.add('hidden');
+
+            try {
+                const response = await fetch(`http://127.0.0.1:8000/ask?q=${encodeURIComponent(text)}`);
+                const data = await response.json();
+                
+                if (data.analysis) {
+                    renderAnalysis(data.analysis);
+                }
+            } catch (error) {
+                alert("FastAPI is ghosting us. Is it running?");
+            } finally {
+                loader.classList.add('hidden');
+            }
+        }
+
+        function renderAnalysis(text) {
+            const flagsOutput = document.getElementById('flagsOutput');
+            const verdictOutput = document.getElementById('verdictOutput');
+            const verdictContainer = document.getElementById('verdictContainer');
+            
+            const lines = text.split('\n').filter(line => line.trim() !== '');
+
+            lines.forEach(line => {
+                if (line.includes('TL;DR')) {
+                    verdictOutput.innerText = line;
+                    verdictContainer.classList.remove('hidden');
+                } else {
+                    const card = document.createElement('div');
+                    card.className = "p-4 border-2 border-black rounded-lg text-sm font-bold shadow-[3px_3px_0px_#000] ";
+                    
+                    if (line.includes('🚩')) card.className += "card-red";
+                    else if (line.includes('✅')) card.className += "card-green";
+                    else if (line.includes('☕')) card.className += "card-tea";
+                    else card.className += "bg-white";
+
+                    card.innerText = line;
+                    flagsOutput.appendChild(card);
+                }
+            });
+        }
+    </script>
+</body>
+</html>

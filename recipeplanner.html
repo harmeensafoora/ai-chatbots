@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Kitchen Chef</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style> 
+        body { background-color: #fcf9f4; }
+        .chef-primary { background-color: #e2725b; } /* Terracotta */
+        .chef-text { color: #4a3733; }
+        .card { background: white; border-radius: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); }
+        .input-focus:focus { border-color: #e2725b; ring-color: #e2725b; }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <header class="py-10 text-center">
+        <div class="inline-block p-4 bg-orange-100 rounded-full mb-4">
+            <i class="fas fa-utensils text-2xl text-[#e2725b]"></i>
+        </div>
+        <h1 class="text-3xl font-bold chef-text">AI Recipe Planner</h1>
+        <p class="text-stone-400 mt-2">Turn your ingredients into gourmet meals</p>
+    </header>
+
+    <main class="max-w-2xl mx-auto px-6">
+        
+        <section class="card p-8 mb-8">
+            <div class="mb-6">
+                <label class="block text-xs font-black uppercase tracking-widest text-stone-400 mb-2">My Ingredients</label>
+                <textarea id="ingredients" placeholder="Write a list of your ingredients..." 
+                    class="w-full p-4 bg-stone-50 border border-stone-100 rounded-2xl h-32 outline-none focus:border-[#e2725b] transition resize-none"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-8">
+                <div>
+                    <label class="block text-xs font-black uppercase tracking-widest text-stone-400 mb-2">Dietary Goal</label>
+                    <select id="goal" class="w-full p-3 bg-stone-50 border border-stone-100 rounded-xl outline-none">
+                        <option value="Balanced">Balanced</option>
+                        <option value="High Protein">High Protein</option>
+                        <option value="Low Carb">Low Carb</option>
+                        <option value="Vegan">Vegan</option>
+                    </select>
+                </div>
+                <div class="flex items-end">
+                    <button id="submitBtn" class="w-full chef-primary text-white font-bold py-3 rounded-xl shadow-lg hover:brightness-110 transition active:scale-95">
+                        Generate Recipe
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <div id="displayArea">
+            
+            <div id="loader" class="hidden text-center py-10">
+                <div class="animate-spin inline-block h-10 w-10 border-4 border-[#e2725b] border-t-transparent rounded-full mb-4"></div>
+                <p class="italic text-stone-500 font-medium">Chef is brainstorming a masterpiece...</p>
+            </div>
+
+            <article id="recipeCard" class="card p-10 hidden">
+                <div class="flex flex-wrap justify-between items-start gap-4 mb-8 border-b border-stone-50 pb-6">
+                    <div>
+                        <h2 id="uiTitle" class="text-2xl font-bold chef-text"></h2>
+                        <p id="uiTime" class="text-stone-400 text-sm mt-1"></p>
+                    </div>
+                    <div class="flex gap-2">
+                        <span id="uiFocus" class="bg-orange-50 text-[#e2725b] text-[10px] font-black uppercase px-3 py-1 rounded-full tracking-tighter"></span>
+                        <span id="uiCals" class="bg-stone-100 text-stone-500 text-[10px] font-black uppercase px-3 py-1 rounded-full tracking-tighter"></span>
+                    </div>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-8">
+                    <div class="md:col-span-1">
+                        <h4 class="text-xs font-black uppercase tracking-widest text-stone-400 mb-4">You'll Need</h4>
+                        <ul id="uiIngreds" class="text-sm chef-text space-y-2">
+                            </ul>
+                    </div>
+                    
+                    <div class="md:col-span-2">
+                        <h4 class="text-xs font-black uppercase tracking-widest text-stone-400 mb-4">Method</h4>
+                        <ol id="uiSteps" class="space-y-4 text-stone-700 leading-relaxed">
+                            </ol>
+                    </div>
+                </div>
+
+                <div class="mt-10 pt-6 border-t border-stone-50 text-center">
+                    <button onclick="window.print()" class="text-xs font-bold text-stone-300 hover:text-[#e2725b] transition uppercase tracking-widest">
+                        <i class="fas fa-print mr-1"></i> Print Recipe
+                    </button>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <script>
+        const submitBtn = document.getElementById('submitBtn');
+        const loader = document.getElementById('loader');
+        const recipeCard = document.getElementById('recipeCard');
+
+        submitBtn.onclick = async () => {
+            const ingredientsInput = document.getElementById('ingredients').value;
+            const goal = document.getElementById('goal').value;
+
+            if (!ingredientsInput) return alert("Please list some ingredients!");
+
+            const ingredientArray = ingredientsInput.split(',').map(i => i.trim()).filter(i => i !== "");
+
+            // UI Reset
+            recipeCard.classList.add('hidden');
+            loader.classList.remove('hidden');
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/generate-recipe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ingredients: ingredientArray, goal: goal })
+                });
+
+                const data = await response.json();
+
+                // Fill UI
+                document.getElementById('uiTitle').innerText = data.recipe_name;
+                document.getElementById('uiTime').innerText = "⏱️ Prep: " + data.prep_time;
+                document.getElementById('uiFocus').innerText = data.nutrition_focus;
+                document.getElementById('uiCals').innerText = data.calories;
+
+                // Build Ingredient List
+                const ingredsList = document.getElementById('uiIngreds');
+                ingredsList.innerHTML = ingredientArray.map(i => `<li>• ${i}</li>`).join('');
+
+                // Build Steps
+                const stepsList = document.getElementById('uiSteps');
+                stepsList.innerHTML = data.instructions.map((s, index) => `
+                    <li class="flex gap-4">
+                        <span class="font-bold text-[#e2725b] text-lg">${index + 1}</span>
+                        <p class="text-sm mt-1">${s}</p>
+                    </li>
+                `).join('');
+
+                loader.classList.add('hidden');
+                recipeCard.classList.remove('hidden');
+                
+                // Scroll to result
+                recipeCard.scrollIntoView({ behavior: 'smooth' });
+
+            } catch (error) {
+                alert("Chef is taking a break. (Check your server)");
+                loader.classList.add('hidden');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>

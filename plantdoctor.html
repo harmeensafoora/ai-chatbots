@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Plant Doctor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sage-bg { background-color: #4e7a66; }
+        .sage-light { background-color: #f1f4f1; }
+        .card { background: white; border-radius: 20px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); transition: all 0.3s ease; }
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="sage-light min-h-screen">
+
+    <nav class="sage-bg p-6 text-white shadow-lg mb-10 text-center">
+        <h1 class="text-2xl font-bold"><i class="fas fa-leaf mr-2"></i>AI Plant Doctor</h1>
+    </nav>
+
+    <div class="container mx-auto max-w-5xl px-4 grid md:grid-cols-2 gap-10">
+        
+        <div class="card p-8 border-2 border-dashed border-stone-300 flex flex-col items-center justify-center text-center h-[450px]">
+            <div id="preview-box" class="hidden mb-6">
+                <img id="preview-img" class="max-h-64 rounded-xl shadow-md border border-stone-200">
+            </div>
+
+            <div id="upload-ui">
+                <div class="bg-stone-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-camera text-3xl text-[#8da399]"></i>
+                </div>
+                <p class="text-lg font-medium text-stone-600">Patient Intake</p>
+                <p class="text-xs text-stone-400 mb-6 font-mono uppercase tracking-widest">Select an image to begin</p>
+            </div>
+
+            <input type="file" id="plantFile" class="hidden" accept="image/*">
+            <button onclick="document.getElementById('plantFile').click()" class="sage-bg text-white px-8 py-3 rounded-full hover:opacity-90 transition font-bold shadow-lg">
+                Select Image
+            </button>
+            <button id="submitBtn" class="mt-6 text-sm font-bold text-[#8da399] underline hidden">Start Diagnosis</button>
+        </div>
+
+        <div id="display-container" class="relative">
+            
+            <div id="waitingBox" class="card p-12 flex flex-col items-center justify-center text-center border-2 border-stone-100 h-[450px]">
+                <div class="bg-stone-50 p-6 rounded-full mb-4">
+                    <i class="fas fa-microscope text-4xl text-stone-300"></i>
+                </div>
+                <h3 class="text-xl font-semibold text-stone-400">Waiting Room</h3>
+                <p class="text-sm text-stone-300 max-w-[200px] mt-2">The analysis will appear here once you upload a photo.</p>
+            </div>
+
+            <div id="sectionLoader" class="card p-12 hidden flex-col items-center justify-center text-center h-[450px] fade-in">
+                <div class="animate-spin h-12 w-12 border-4 border-[#8da399] border-t-transparent rounded-full mb-4"></div>
+                <p class="text-[#8da399] font-bold italic">Consulting with the Botanical Expert...</p>
+                <p class="text-xs text-stone-400 mt-2">Checking leaves for pests and deficiencies</p>
+            </div>
+
+            <div id="reportCard" class="card p-8 hidden fade-in h-fit min-h-[450px]">
+                <div class="flex justify-between items-start mb-6">
+                    <h2 id="uiSpecies" class="text-2xl font-bold text-stone-800"></h2>
+                    <span id="uiConf" class="bg-green-100 text-green-700 text-xs font-bold px-3 py-1 rounded-full uppercase"></span>
+                </div>
+
+                <div class="space-y-6 text-left">
+                    <div class="bg-green-50 p-4 rounded-xl border-l-4 border-[#8da399]">
+                        <h4 class="text-[10px] font-black uppercase text-green-800 tracking-widest mb-1">Diagnosis</h4>
+                        <p id="uiDiag" class="text-stone-700 font-medium"></p>
+                    </div>
+
+                    <div>
+                        <h4 class="text-[10px] font-black uppercase text-stone-400 tracking-widest mb-1">Rationale</h4>
+                        <p id="uiRat" class="text-sm italic text-stone-600 leading-relaxed"></p>
+                    </div>
+
+                    <div class="pt-4 border-t border-stone-100">
+                        <h4 class="text-[10px] font-black uppercase text-stone-800 tracking-widest mb-3">Prescription</h4>
+                        <ul id="uiSteps" class="space-y-3"></ul>
+                    </div>
+                </div>
+                
+                <button onclick="location.reload()" class="mt-8 text-xs text-stone-400 hover:text-[#8da399] transition uppercase font-bold tracking-widest">
+                    <i class="fas fa-undo mr-1"></i> New Diagnosis
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('plantFile');
+        const submitBtn = document.getElementById('submitBtn');
+        const previewImg = document.getElementById('preview-img');
+        const previewBox = document.getElementById('preview-box');
+        const uploadUI = document.getElementById('upload-ui');
+        
+        const waitingBox = document.getElementById('waitingBox');
+        const sectionLoader = document.getElementById('sectionLoader');
+        const reportCard = document.getElementById('reportCard');
+
+        fileInput.onchange = () => {
+            const file = fileInput.files[0];
+            if (file) {
+                previewImg.src = URL.createObjectURL(file);
+                previewBox.classList.remove('hidden');
+                uploadUI.classList.add('hidden');
+                submitBtn.classList.remove('hidden');
+            }
+        };
+
+        submitBtn.onclick = async () => {
+            const file = fileInput.files[0];
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // UI State: Hide waiting, show loader in section
+            waitingBox.classList.add('hidden');
+            reportCard.classList.add('hidden');
+            sectionLoader.classList.remove('hidden');
+            submitBtn.disabled = true;
+
+            try {
+                const res = await fetch('http://127.0.0.1:8000/diagnose', { method: 'POST', body: formData });
+                const data = await res.json();
+
+                document.getElementById('uiSpecies').innerText = data.species;
+                document.getElementById('uiDiag').innerText = data.diagnosis;
+                document.getElementById('uiRat').innerText = data.rationale;
+                document.getElementById('uiConf').innerText = data.confidence + "% Match";
+
+                const list = document.getElementById('uiSteps');
+                list.innerHTML = data.prescription.map(step => `
+                    <li class="flex items-start text-sm text-stone-700 gap-3">
+                        <i class="fas fa-check-circle text-[#8da399] mt-1"></i>
+                        <span>${step}</span>
+                    </li>
+                `).join('');
+
+                sectionLoader.classList.add('hidden');
+                reportCard.classList.remove('hidden');
+            } catch (e) {
+                alert("Server Connection Failed!");
+                sectionLoader.classList.add('hidden');
+                waitingBox.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>
